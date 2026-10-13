@@ -23,4 +23,23 @@ contextBridge.exposeInMainWorld("rhAPI", {
 
   print: () => ipcRenderer.invoke("sheet:print"),
   savePdf: (clientId) => ipcRenderer.invoke("sheet:pdf", clientId),
+
+  // Emailing the sheet to staff. ctx describes the sheet on screen:
+  // { clientId, clientInitials, summary, sheetHtml }
+  // Every call -> { ok: true, data } | { ok: false, error }
+  email: {
+    getState: () => ipcRenderer.invoke("email:getState"),
+    saveSettings: (patch) => ipcRenderer.invoke("email:saveSettings", patch),
+    saveAccount: (user, password) => ipcRenderer.invoke("email:saveAccount", user, password),
+    clearAccount: () => ipcRenderer.invoke("email:clearAccount"),
+    scan: (ctx) => ipcRenderer.invoke("email:scan", ctx),
+    openRoster: () => ipcRenderer.invoke("email:openRoster"),
+    sendTest: (ctx, key) => ipcRenderer.invoke("email:sendTest", ctx, key),
+    send: (ctx, keys) => ipcRenderer.invoke("email:send", ctx, keys),
+    onProgress: (callback) => {
+      const handler = (_event, done, total) => callback(done, total);
+      ipcRenderer.on("email:progress", handler);
+      return () => ipcRenderer.off("email:progress", handler);
+    },
+  },
 });

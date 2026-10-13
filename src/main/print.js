@@ -36,8 +36,12 @@ function printSheet(webContents) {
   });
 }
 
+// The sheet as PDF bytes, exactly as Save as PDF writes it. Also what gets
+// attached to data sheet emails.
+const renderPdf = (webContents) => webContents.printToPDF(PAGE_OPTIONS);
+
 async function savePdf(window, clientId) {
-  const data = await window.webContents.printToPDF(PAGE_OPTIONS);
+  const data = await renderPdf(window.webContents);
 
   const { canceled, filePath } = await dialog.showSaveDialog(window, {
     title: "Save Data Sheet",
@@ -50,4 +54,4 @@ async function savePdf(window, clientId) {
   return { path: filePath };
 }
 
-module.exports = { printSheet, savePdf };
+module.exports = { printSheet, savePdf, renderPdf };

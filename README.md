@@ -25,6 +25,18 @@ Letter, 0.3in margins). **Print** opens the system print dialog. **New Sheet**
 clears everything — the loaded plan, your tuned parameters, the built sheet, and
 the saved `last-plan.json` — so the next client starts from a blank slate.
 
+**✉ Email…** (on the built sheet) emails it to techs as a PDF attachment, using
+the same mechanism as Data Auditor's *Email Reports*: Gmail SMTP with a Google
+app password, a CC list, Preview, **Send test to me**, and a confirmation that
+names everyone before anything is sent. Recipients are picked by hand from
+`staff-emails.csv`, the **same roster Data Auditor uses**, read live from the
+folder Data Auditor is set to (normally `Documents\Data-Audits`), so an address
+fixed in either app is fixed in both. The sending account has to be set up once
+in this app (Data Auditor's saved password is encrypted for that app only). The
+same app password works in both. Client initials are typed once per client and
+remembered. A per-client sent log shows who already has this exact sheet and who
+has an older version. Code lives in `src/main/email/` and `src/renderer/email/`.
+
 The status line always names the extraction path that ran (`database` or
 `page scrape`), the reason for any fallback, and the care plan's own program
 count when it disagrees with the database count.

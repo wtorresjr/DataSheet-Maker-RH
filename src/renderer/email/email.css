@@ -1,0 +1,239 @@
+/* RH DataSheet Maker — "Email Data Sheet to Staff" dialog (email.js). */
+
+/* The attached PDF is printed from this same window while the dialog is
+   open; it must never appear on the sheet. */
+@media print {
+  .em-overlay {
+    display: none !important;
+  }
+}
+
+.em-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.em-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(17, 24, 39, 0.45);
+}
+.em-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(1040px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+  font-size: 13px;
+}
+.em-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid #e5e7eb;
+}
+.em-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+.em-close {
+  border: none;
+  background: transparent;
+  font-size: 16px;
+  color: #6b7280;
+  cursor: pointer;
+}
+.em-close:hover {
+  color: #111;
+}
+.em-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.em-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.em-box {
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.em-box-head {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #2563eb;
+  margin-bottom: 10px;
+}
+.em-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.em-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #374151;
+}
+.em-field input {
+  padding: 6px 8px;
+  font-size: 13px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  min-width: 150px;
+}
+.em-inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.em-wide {
+  flex: 1 1 100%;
+}
+.em-wide input {
+  width: 100%;
+}
+.em-initials {
+  min-width: 0 !important;
+  width: 80px;
+  text-transform: uppercase;
+}
+.em-pass {
+  font-family: ui-monospace, Consolas, monospace;
+}
+.em-help {
+  margin: 0 0 8px;
+  color: #4b5563;
+}
+.em-warn {
+  margin: 4px 0 8px;
+  padding: 6px 10px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-radius: 6px;
+  color: #92400e;
+}
+.em-path {
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+}
+.em-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #2563eb;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.em-link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.em-link:disabled {
+  color: #9ca3af;
+  cursor: not-allowed;
+}
+.em-ok {
+  color: #047857;
+  font-weight: 600;
+}
+.em-err {
+  color: #b91c1c;
+}
+.em-dim {
+  color: #6b7280;
+}
+.em-empty {
+  padding: 18px;
+  text-align: center;
+  color: #6b7280;
+}
+.em-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 6px;
+}
+.em-table th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #6b7280;
+  padding: 6px 8px;
+  border-bottom: 1px solid #e5e7eb;
+}
+.em-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid #f3f4f6;
+  vertical-align: middle;
+}
+.em-table .em-check {
+  width: 28px;
+}
+.em-table tr.em-active td {
+  background: #eff6ff;
+}
+.em-preview {
+  margin-top: 10px;
+  padding: 12px 14px;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.em-preview pre {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.em-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  border-top: 1px solid #e5e7eb;
+}
+.em-foot.em-confirm {
+  background: #eff6ff;
+  border-radius: 0 0 12px 12px;
+}
+.em-confirm-text {
+  flex: 1 1 auto;
+  font-weight: 600;
+}
+.em-msg.em-ok {
+  color: #047857;
+}
+.em-msg.em-err {
+  color: #b91c1c;
+  font-weight: 600;
+}

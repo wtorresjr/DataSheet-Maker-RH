@@ -32,6 +32,7 @@
     btnBack: document.getElementById("btn-back"),
     btnPrint: document.getElementById("btn-print"),
     btnPdf: document.getElementById("btn-pdf"),
+    btnEmail: document.getElementById("btn-email"),
     btnSample: document.getElementById("btn-sample"),
     paramsView: document.getElementById("params-view"),
     paramsEmpty: document.getElementById("params-empty"),
@@ -483,6 +484,7 @@
     el.btnBack.hidden = false;
     el.btnPrint.hidden = false;
     el.btnPdf.hidden = false;
+    el.btnEmail.hidden = false;
   }
 
   function showParams() {
@@ -492,6 +494,7 @@
     el.btnBack.hidden = true;
     el.btnPrint.hidden = true;
     el.btnPdf.hidden = true;
+    el.btnEmail.hidden = true;
   }
 
   function escapeHtml(s) {
@@ -522,8 +525,28 @@
     });
   }
 
+  // What the email dialog needs to know about the sheet on screen. Only
+  // meaningful in the preview step, which is the only place it is offered.
+  function emailContext() {
+    const d = state.data || {};
+    const count = (sel) => el.sheet.querySelectorAll(sel).length;
+    const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    const behaviors = count(".behavior-card");
+    const skills = count(".skills-region .card");
+    const parts = [];
+    if (behaviors) parts.push(plural(behaviors, "behavior"));
+    if (skills) parts.push(plural(skills, "skill program"));
+    return {
+      clientId: d.clientId || "",
+      summary: parts.join(" and "),
+      // Identifies this exact sheet, so the sent log can tell a re-send of
+      // the same sheet from a sheet that has changed since.
+      sheetHtml: el.sheet.innerHTML,
+    };
+  }
+
   // The seam app.js uses to hand over a freshly extracted plan.
-  window.RHBuilder = { initData, showParams, reset };
+  window.RHBuilder = { initData, showParams, reset, emailContext };
 
   load();
 })();
