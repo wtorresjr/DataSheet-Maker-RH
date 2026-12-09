@@ -4,7 +4,9 @@
 // and `targets` are reference tables that sync in full, so the whole care plan
 // is already in memory — no modal clicking, no fixed sleeps.
 //
-// Resolves to { ok: true, clientId, scrapedAt, programs: [{title, type, targets}] }
+// Resolves to { ok: true, clientId, scrapedAt,
+//   programs: [{title, type, targets, trials, intervals, intervalSeconds}] }
+// (the three counts are 0 when Raven has no value for them)
 // or { ok: false, reason } — never throws, so the caller can log why it fell
 // back to the DOM scraper.
 (async () => {
@@ -162,6 +164,12 @@
     // stable across runs.
     const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 
+    // Positive whole count, or 0 for "not set in Raven".
+    const num = (v) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+    };
+
     const result = programs
       .map((p) => ({
         title: (p.name || "").trim(),
@@ -170,6 +178,15 @@
           .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
           .map((t) => (t.name || "").trim())
           .filter(Boolean),
+        // Layout counts the builder pre-fills (still editable there):
+        //  - number_of_trials: expected trials per target (trial-by-trial).
+        //  - interval_recurrences: how many intervals the interval timer runs.
+        //  - interval_occurs: length of each interval, in seconds.
+        // Verified on real rows: "plays for 3 mins" = 3 x 180s,
+        // "1 exchange in 1 hour" = 4 x 900s. All are 0 when not configured.
+        trials: num(p.number_of_trials),
+        intervals: num(p.interval_recurrences),
+        intervalSeconds: num(p.interval_occurs),
       }))
       .sort((a, b) => collator.compare(a.title, b.title));
 

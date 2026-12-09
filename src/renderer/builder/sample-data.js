@@ -1,8 +1,12 @@
 // Auto-generated from scraper-output.csv for offline builder testing.
+// A few entries carry trials / intervals / intervalSeconds (and a TA with
+// steps as targets) to exercise the pre-filled-from-Raven parameters;
+// the rest have none and fall back to the builder's defaults.
 window.RH_SAMPLE_DATA = [
   {
     "title": "Reducing Perseverative Statements - Tolerates being ignored",
     "type": "Skill | Trial By Trial",
+    "trials": 3,
     "targets": [
       "Tolerates being ignored"
     ]
@@ -23,6 +27,8 @@ window.RH_SAMPLE_DATA = [
   {
     "title": "Belly Rubbing/Whining",
     "type": "Behavior | Interval",
+    "intervals": 4,
+    "intervalSeconds": 900,
     "targets": []
   },
   {
@@ -43,6 +49,7 @@ window.RH_SAMPLE_DATA = [
   {
     "title": "Following Multi-Step Instructions",
     "type": "Skill | Trial By Trial",
+    "trials": 15,
     "targets": [
       "2 Step Instructions",
       "Novel Directions w/ 1 Preposition Per Instruction",
@@ -74,7 +81,13 @@ window.RH_SAMPLE_DATA = [
   {
     "title": "Mad Libs",
     "type": "Skill | Task Analysis",
-    "targets": []
+    "targets": [
+      "Picks a story",
+      "Reads prompt",
+      "Says a word",
+      "Writes the word",
+      "Reads finished story"
+    ]
   },
   {
     "title": "Tolerating Being Alone",
@@ -89,6 +102,8 @@ window.RH_SAMPLE_DATA = [
   {
     "title": "Low Stakes Waiting",
     "type": "Behavior | Interval",
+    "intervals": 6,
+    "intervalSeconds": 30,
     "targets": []
   },
   {

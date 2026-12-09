@@ -6,7 +6,9 @@ const { app } = require("electron");
 
 const planPath = () => path.join(app.getPath("userData"), "last-plan.json");
 
-// { clientId, scrapedAt, programs: [{ title, type, targets: string[] }] }
+// { clientId, scrapedAt, programs: [{ title, type, targets: string[],
+//   trials, intervals, intervalSeconds }] }  (counts: 0 = not set in Raven;
+//   absent in plans saved before they were read, or from the DOM scraper)
 function loadPlan() {
   try {
     const raw = fs.readFileSync(planPath(), "utf8");

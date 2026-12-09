@@ -172,7 +172,43 @@
   min-height: 13px;
 }
 
-/* Plain box row (intervals, task-analysis steps).
+/* Task analysis: numbered step name + one score box per row. Long step names
+   wrap; the box stays top-aligned with the first line. */
+.ta-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 3px;
+  margin-bottom: 1px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.ta-num {
+  flex: 0 0 auto;
+  min-width: 11px;
+  font-size: 8px;
+  line-height: 13px;
+}
+.ta-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 8.5px;
+  line-height: 1.15;
+  padding-top: 1px;
+}
+/* Step beyond the ones named in Raven: a write-in line. */
+.ta-label.ta-blank {
+  border-bottom: 1px solid #000;
+  height: 11px;
+  padding-top: 0;
+}
+.ta-box {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  aspect-ratio: auto;
+}
+
+/* Plain box row (intervals).
    Auto-fit grid: cells stretch to fill the card width when there are few, and
    wrap to uniform rows when there are many. Borders drawn on the container
    (top/left) + each cell (right/bottom) so lines never double up. */

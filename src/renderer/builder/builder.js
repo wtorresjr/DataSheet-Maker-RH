@@ -79,7 +79,9 @@
     state.data = payload;
     // Attach default params to each program based on type.
     payload.programs.forEach((p) => {
-      p._params = defaultParamsFor(p.type);
+      const { params, fromRaven } = defaultParamsFor(p);
+      p._params = params;
+      p._fromRaven = fromRaven; // which param keys were pre-filled from Raven
       p._enabled = true; // whole program plotted on the sheet
       p._targetsEnabled = (p.targets || []).map(() => true); // per-target
     });
@@ -89,19 +91,52 @@
     renderParams();
   }
 
-  function defaultParamsFor(type) {
-    switch (norm(type)) {
+  // Starting params for a program: the counts Raven stores on the program
+  // (see src/inject/db-read.js) when present, else DEFAULTS. Plans from the
+  // DOM scraper or saved before these were read carry no counts and get
+  // the defaults. Everything stays editable in the parameters step.
+  function defaultParamsFor(program) {
+    const pos = (v) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+    };
+    const params = {};
+    const fromRaven = {};
+    const take = (key, ravenValue) => {
+      const v = pos(ravenValue);
+      params[key] = v || DEFAULTS[key];
+      fromRaven[key] = v > 0;
+    };
+
+    switch (norm(program.type)) {
       case TYPE.INTERVAL:
-        return { intervals: DEFAULTS.intervals };
+        take("intervals", program.intervals);
+        params.intervalSeconds = pos(program.intervalSeconds);
+        break;
       case TYPE.DURATION:
-        return { slots: DEFAULTS.slots };
+        params.slots = DEFAULTS.slots; // Raven has no equivalent setting
+        break;
       case TYPE.TRIAL:
-        return { minTrials: DEFAULTS.minTrials };
+        take("minTrials", program.trials);
+        break;
       case TYPE.TASK:
-        return { steps: DEFAULTS.steps };
+        // Each Task Analysis step is one (enabled) target row.
+        take("steps", (program.targets || []).length);
+        break;
       default:
-        return {}; // frequency / rate: no params
+        break; // frequency / rate: no params
     }
+    return { params, fromRaven };
+  }
+
+  // "15 min", "30 sec", "1:30 min".
+  function fmtDuration(sec) {
+    if (!(sec > 0)) return "";
+    if (sec < 60) return `${sec} sec`;
+    if (sec % 60 === 0) return `${sec / 60} min`;
+    const m = Math.floor(sec / 60);
+    const s = String(sec % 60).padStart(2, "0");
+    return `${m}:${s} min`;
   }
 
   // ---- Parameters step ----------------------------------------------------
@@ -203,14 +238,31 @@
     control.className = "param-control";
     const t = norm(program.type);
 
+    // Tells the user which counts came from Raven and which are guesses
+    // they should check before printing.
+    const source = (key, extra) => {
+      const flag = program._fromRaven && program._fromRaven[key];
+      if (flag === null || flag === undefined) return;
+      const note = document.createElement("span");
+      note.className = "param-source " + (flag ? "from-raven" : "from-default");
+      note.textContent = flag
+        ? `from Raven${extra ? ` · ${extra}` : ""}`
+        : "default — not set in Raven";
+      control.appendChild(note);
+    };
+
     if (t === TYPE.INTERVAL) {
       control.appendChild(numberField("Number of intervals", program._params, "intervals", idx));
+      const len = fmtDuration(program._params.intervalSeconds);
+      source("intervals", len && `${len} each`);
     } else if (t === TYPE.DURATION) {
       control.appendChild(numberField("Number of slots", program._params, "slots", idx));
     } else if (t === TYPE.TRIAL) {
       control.appendChild(numberField("Min. number of trials", program._params, "minTrials", idx));
+      source("minTrials");
     } else if (t === TYPE.TASK) {
       control.appendChild(numberField("Number of steps", program._params, "steps", idx));
+      source("steps");
     } else {
       const note = document.createElement("span");
       note.className = "param-note";
@@ -246,6 +298,19 @@
       info.appendChild(tl);
     }
 
+    // Task analysis steps, in Raven's order (read-only; the step count above
+    // controls how many rows print).
+    if (t === TYPE.TASK && program.targets.length) {
+      const ol = document.createElement("ol");
+      ol.className = "target-list";
+      program.targets.forEach((tg) => {
+        const li = document.createElement("li");
+        li.textContent = tg;
+        ol.appendChild(li);
+      });
+      info.appendChild(ol);
+    }
+
     return row;
   }
 
@@ -256,7 +321,8 @@
     const input = document.createElement("input");
     input.type = "number";
     input.min = "1";
-    input.max = "60";
+    // Short intervals over a long session can exceed 60.
+    input.max = "200";
     input.value = paramsObj[key];
     input.id = `param-${idx}-${key}`;
     input.addEventListener("input", () => {
@@ -377,7 +443,8 @@
       const n = program._params.intervals || DEFAULTS.intervals;
       const sub = document.createElement("div");
       sub.className = "card-sub";
-      sub.textContent = `Interval — ${n} intervals`;
+      const len = fmtDuration(program._params.intervalSeconds);
+      sub.textContent = len ? `Interval — ${n} × ${len}` : `Interval — ${n} intervals`;
       card.appendChild(sub);
       card.appendChild(boxRow(n));
     } else if (t === TYPE.DURATION) {
@@ -425,7 +492,7 @@
       sub.className = "card-sub";
       sub.textContent = `Task analysis — ${n} steps`;
       card.appendChild(sub);
-      card.appendChild(boxRow(n));
+      card.appendChild(taskSteps(program.targets || [], n));
     } else {
       // Fallback (e.g. unknown skill type): show targets with single boxes.
       (program.targets.length ? program.targets : [program.title]).forEach((tg) => {
@@ -462,7 +529,32 @@
     return wrap;
   }
 
-  // A plain row of `n` square boxes (intervals / task-analysis steps).
+  // Task analysis: one numbered row per step — the step's name from Raven and
+  // a box to score it. `n` (editable in the parameters step) wins over the
+  // number of named steps: extra rows get a blank write-in line, and a lower
+  // count drops the trailing steps.
+  function taskSteps(names, n) {
+    const list = document.createElement("div");
+    list.className = "ta-steps";
+    for (let i = 0; i < n; i++) {
+      const row = document.createElement("div");
+      row.className = "ta-step";
+      const num = document.createElement("span");
+      num.className = "ta-num";
+      num.textContent = `${i + 1}.`;
+      const label = document.createElement("span");
+      label.className = "ta-label";
+      if (names[i]) label.textContent = names[i];
+      else label.classList.add("ta-blank");
+      const box = document.createElement("span");
+      box.className = "cell ta-box";
+      row.append(num, label, box);
+      list.appendChild(row);
+    }
+    return list;
+  }
+
+  // A plain row of `n` square boxes (intervals).
   function boxRow(n) {
     const row = document.createElement("div");
     row.className = "box-row";
@@ -516,6 +608,9 @@
         title: p.title,
         type: p.type,
         targets: p.targets || [],
+        trials: p.trials || 0,
+        intervals: p.intervals || 0,
+        intervalSeconds: p.intervalSeconds || 0,
       }));
       initData({
         clientId: "SAMPLE",
