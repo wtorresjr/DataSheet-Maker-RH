@@ -9,6 +9,12 @@
 // (the three counts are 0 when Raven has no value for them)
 // or { ok: false, reason } — never throws, so the caller can log why it fell
 // back to the DOM scraper.
+//
+// Batch mode (src/main/extract.js sets globalThis.__RHDS_ARGS first):
+//   { mode: "clients" }          -> { ok, clients: [{ id, name, firstName,
+//                                     lastName, initials, programCount, active }] }
+//   { mode: "plan", clientId }   -> the payload above for that client, plus
+//                                   clientName; works from any Raven page.
 (async () => {
   "use strict";
 
@@ -103,9 +109,19 @@
     return null;
   }
 
+  // Initials for the sheet's Client line: first + last name.
+  const initialsOf = (first, last) =>
+    [first, last]
+      .map((s) => String(s || "").trim().charAt(0).toUpperCase())
+      .join("");
+
+  // Batch mode passes its arguments by assigning this global just before the
+  // script runs; a plain single-sheet read leaves it unset.
+  const args = globalThis.__RHDS_ARGS || {};
+  globalThis.__RHDS_ARGS = undefined;
+
   try {
-    const clientId = getClientId();
-    if (!clientId) return { ok: false, reason: "not on a /clients/{id} page" };
+    if (!args.mode && !getClientId()) return { ok: false, reason: "not on a /clients/{id} page" };
 
     const record = findRecord();
     if (!record) return { ok: false, reason: "no WatermelonDB record in the React tree" };
@@ -127,10 +143,6 @@
     const allPrograms = rows("programs");
     if (!allPrograms) return { ok: false, reason: "no `programs` collection in the store" };
 
-    // `programs` holds each program twice — once assigned to the patient, once
-    // as the org library template with an empty patient_id. Without this filter
-    // every program appears on the sheet twice.
-    //
     // Raven marks a program `state: "archived"` once the client has mastered it
     // and staff stop recording data for it. Those rows stay in the store
     // forever, so without this the sheet fills with retired programs (82 rows
@@ -144,11 +156,15 @@
     // means data never gets collected for it.
     const archived = (p) => p.state === "archived";
 
-    const programs = live(allPrograms).filter(
-      (p) => p.patient_id === clientId && !archived(p),
-    );
-    if (!programs.length) {
-      return { ok: false, reason: `no programs for patient ${clientId} in the local store` };
+    // `programs` holds each program twice — once assigned to the patient, once
+    // as the org library template with an empty patient_id. Grouping by
+    // patient_id (and skipping empty ones) is what keeps every program from
+    // appearing on the sheet twice.
+    const programsByPatient = new Map();
+    for (const p of live(allPrograms)) {
+      if (!p.patient_id || archived(p)) continue;
+      if (!programsByPatient.has(p.patient_id)) programsByPatient.set(p.patient_id, []);
+      programsByPatient.get(p.patient_id).push(p);
     }
 
     // Behavior programs have no `targets` rows at all.
@@ -170,32 +186,90 @@
       return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
     };
 
-    const result = programs
-      .map((p) => ({
-        title: (p.name || "").trim(),
-        type: typeLabel(p.type, p.method),
-        targets: (targetsByProgram.get(p.id) || [])
-          .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
-          .map((t) => (t.name || "").trim())
-          .filter(Boolean),
-        // Layout counts the builder pre-fills (still editable there):
-        //  - number_of_trials: expected trials per target (trial-by-trial).
-        //  - interval_recurrences: how many intervals the interval timer runs.
-        //  - interval_occurs: length of each interval, in seconds.
-        // Verified on real rows: "plays for 3 mins" = 3 x 180s,
-        // "1 exchange in 1 hour" = 4 x 900s. All are 0 when not configured.
-        trials: num(p.number_of_trials),
-        intervals: num(p.interval_recurrences),
-        intervalSeconds: num(p.interval_occurs),
-      }))
-      .sort((a, b) => collator.compare(a.title, b.title));
+    // One client's sheet payload, or null when they have no programs.
+    function planFor(clientId) {
+      const programs = programsByPatient.get(clientId) || [];
+      if (!programs.length) return null;
 
-    return {
-      ok: true,
-      clientId,
-      scrapedAt: new Date().toISOString(),
-      programs: result,
-    };
+      const result = programs
+        .map((p) => ({
+          title: (p.name || "").trim(),
+          type: typeLabel(p.type, p.method),
+          targets: (targetsByProgram.get(p.id) || [])
+            .slice()
+            .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
+            .map((t) => (t.name || "").trim())
+            .filter(Boolean),
+          // Layout counts the builder pre-fills (still editable there):
+          //  - number_of_trials: expected trials per target (trial-by-trial).
+          //  - interval_recurrences: how many intervals the interval timer runs.
+          //  - interval_occurs: length of each interval, in seconds.
+          // Verified on real rows: "plays for 3 mins" = 3 x 180s,
+          // "1 exchange in 1 hour" = 4 x 900s. All are 0 when not configured.
+          trials: num(p.number_of_trials),
+          intervals: num(p.interval_recurrences),
+          intervalSeconds: num(p.interval_occurs),
+        }))
+        .sort((a, b) => collator.compare(a.title, b.title));
+
+      return {
+        ok: true,
+        clientId,
+        scrapedAt: new Date().toISOString(),
+        programs: result,
+      };
+    }
+
+    // Client records (`patients`): name and the client's own active/archived
+    // state, which is separate from the programs' state.
+    const patientsById = new Map(live(rows("patients")).map((p) => [p.id, p]));
+    const deletedPatients = new Set(
+      (rows("patients") || []).filter((p) => p.deleted_at).map((p) => p.id),
+    );
+    const nameOf = (p) =>
+      p ? [p.first_name, p.last_name].map((s) => String(s || "").trim()).filter(Boolean).join(" ") : "";
+
+    // ---- Batch: every client with at least one program on their sheet ------
+    if (args.mode === "clients") {
+      const clients = [];
+      for (const [id, programs] of programsByPatient) {
+        if (deletedPatients.has(id)) continue; // a deleted client's leftovers
+        const p = patientsById.get(id);
+        clients.push({
+          id,
+          name: nameOf(p) || id,
+          firstName: p ? String(p.first_name || "").trim() : "",
+          lastName: p ? String(p.last_name || "").trim() : "",
+          initials: p ? initialsOf(p.first_name, p.last_name) : "",
+          programCount: programs.length,
+          // Unknown (no patients row) counts as active: shown, not hidden.
+          active: !p || p.state !== "archived",
+        });
+      }
+      clients.sort(
+        (a, b) =>
+          collator.compare(a.lastName || a.name, b.lastName || b.name) ||
+          collator.compare(a.firstName, b.firstName),
+      );
+      return { ok: true, clients };
+    }
+
+    // ---- Batch: one named client, wherever Raven happens to be -------------
+    if (args.mode === "plan") {
+      const payload = planFor(args.clientId);
+      if (!payload) return { ok: false, reason: "no programs for this client in the local store" };
+      payload.clientName = nameOf(patientsById.get(args.clientId));
+      return payload;
+    }
+
+    // ---- Single sheet: the client whose page is open -----------------------
+    const clientId = getClientId();
+    return (
+      planFor(clientId) || {
+        ok: false,
+        reason: `no programs for patient ${clientId} in the local store`,
+      }
+    );
   } catch (err) {
     return { ok: false, reason: `database read threw: ${err && err.message}` };
   }

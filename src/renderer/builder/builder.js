@@ -355,6 +355,11 @@
     head.innerHTML =
       `<span class="date-field">Date: <span class="date-line"></span></span>` +
       `<span class="client-field">Client: <span class="client-line"></span></span>`;
+    // Batch sheets carry the client's initials; a single sheet leaves the
+    // line blank to be written in by hand.
+    if (state.data.clientInitials) {
+      head.querySelector(".client-line").textContent = state.data.clientInitials;
+    }
     el.sheet.appendChild(head);
 
     // Behaviors band (full width, top). Split into per-type sub-bands:
@@ -640,8 +645,37 @@
     };
   }
 
+  // ---- Batch seams (src/renderer/batch/batch.js) ---------------------------
+  // A batch draws every client's sheet in this same view, so it saves the plan
+  // being worked on first and puts it back afterwards — tuned parameters and
+  // unchecked programs included.
+  function snapshot() {
+    return { data: state.data, preview: !el.previewView.hidden };
+  }
+
+  function restore(snap) {
+    if (!snap || !snap.data) {
+      reset();
+      return;
+    }
+    // Not initData(): that would reset every parameter to its default.
+    state.data = snap.data;
+    el.paramsEmpty.hidden = true;
+    el.meta.textContent = `Client ${state.data.clientId} · ${state.data.programs.length} programs`;
+    syncBuildEnabled();
+    renderParams();
+    if (snap.preview) showPreview();
+    else showParams();
+  }
+
+  // Exactly what clicking Build without changing anything would draw.
+  function renderBatch(payload) {
+    initData(payload);
+    showPreview();
+  }
+
   // The seam app.js uses to hand over a freshly extracted plan.
-  window.RHBuilder = { initData, showParams, reset, emailContext };
+  window.RHBuilder = { initData, showParams, reset, emailContext, snapshot, restore, renderBatch };
 
   load();
 })();

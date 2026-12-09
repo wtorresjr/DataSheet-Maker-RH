@@ -122,4 +122,35 @@ async function extractPlan(webContents, onProgress) {
   }
 }
 
-module.exports = { extractPlan };
+// ---- Batch mode -------------------------------------------------------------
+// Reads straight from the store for any client, wherever Raven happens to be.
+// There is no DOM-scrape fallback here: the scraper can only read the client
+// whose page is on screen.
+const LIST_TIMEOUT_MS = 30_000;
+const PLAN_TIMEOUT_MS = 15_000;
+
+// The arguments ride in on a global assignment rather than a `const`, so
+// running the script again does not redeclare anything in the page.
+function runDbRead(webContents, args, ms, label) {
+  const script = `globalThis.__RHDS_ARGS = ${JSON.stringify(args)};\n${readInject("db-read.js")}`;
+  return withTimeout(webContents.executeJavaScript(script, false), ms, label);
+}
+
+const friendly = (reason) =>
+  /no WatermelonDB record/.test(reason || "")
+    ? "Raven's data isn't loaded yet. Make sure you're logged in, open any client page in Raven, then try again."
+    : reason;
+
+async function listClients(webContents) {
+  const result = await runDbRead(webContents, { mode: "clients" }, LIST_TIMEOUT_MS, "client list");
+  if (!result || !result.ok) throw new Error(friendly(result && result.reason) || "Could not read the client list.");
+  return result.clients;
+}
+
+async function extractClientPlan(webContents, clientId) {
+  const payload = await runDbRead(webContents, { mode: "plan", clientId }, PLAN_TIMEOUT_MS, "plan read");
+  if (!isUsable(payload)) throw new Error(friendly(payload && payload.reason) || "No programs found.");
+  return payload;
+}
+
+module.exports = { extractPlan, listClients, extractClientPlan };

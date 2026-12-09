@@ -1,0 +1,175 @@
+/* RH DataSheet Maker — "Batch Data Sheets" dialog (batch.js). */
+
+/* Every sheet in a batch is printed from this window while the dialog is
+   open; it must never appear on a sheet. */
+@media print {
+  .bt-overlay {
+    display: none !important;
+  }
+}
+
+.bt-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.bt-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(17, 24, 39, 0.45);
+}
+.bt-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(720px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+  font-size: 13px;
+}
+.bt-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid #e5e7eb;
+}
+.bt-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+.bt-close {
+  border: none;
+  background: transparent;
+  font-size: 16px;
+  color: #6b7280;
+  cursor: pointer;
+}
+.bt-close:hover {
+  color: #111;
+}
+.bt-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px 18px;
+}
+.bt-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.bt-hint {
+  margin: 0 0 10px;
+  color: #4b5563;
+}
+.bt-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.bt-search {
+  flex: 1 1 auto;
+  padding: 6px 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font: inherit;
+}
+.bt-archived {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  color: #4b5563;
+}
+
+.bt-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.bt-table th {
+  position: sticky;
+  top: 0;
+  background: #fff;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #6b7280;
+  padding: 6px 8px;
+  border-bottom: 1px solid #e5e7eb;
+}
+.bt-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid #f3f4f6;
+  vertical-align: middle;
+}
+.bt-table tr.bt-on td {
+  background: #eff6ff;
+}
+.bt-check {
+  width: 28px;
+}
+.bt-num {
+  width: 70px;
+  text-align: right;
+}
+.bt-ini {
+  width: 80px;
+}
+.bt-ini input {
+  width: 64px;
+  padding: 3px 6px;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  font: inherit;
+  text-transform: uppercase;
+}
+.bt-tag {
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: #f3f4f6;
+  color: #6b7280;
+  font-size: 11px;
+}
+
+.bt-progress {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+.bt-bar {
+  height: 6px;
+  margin-bottom: 12px;
+  background: #e5e7eb;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.bt-bar > div {
+  height: 100%;
+  background: #2563eb;
+  transition: width 0.2s;
+}
+.bt-muted {
+  color: #6b7280;
+}
+.bt-msg {
+  margin: 0 0 6px;
+}
+.bt-ok {
+  color: #047857;
+}
+.bt-err {
+  color: #b91c1c;
+  font-weight: 600;
+}

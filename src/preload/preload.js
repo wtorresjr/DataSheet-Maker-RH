@@ -42,4 +42,20 @@ contextBridge.exposeInMainWorld("rhAPI", {
       return () => ipcRenderer.off("email:progress", handler);
     },
   },
+
+  // Batch: one sheet per client into a folder. Every call ->
+  // { ok: true, data } | { ok: false, error }
+  batch: {
+    // -> [{ id, name, firstName, lastName, initials, programCount, active }]
+    clients: (ravenWebContentsId) => ipcRenderer.invoke("batch:clients", ravenWebContentsId),
+    // -> the same payload a single-sheet extraction returns, plus clientName
+    plan: (ravenWebContentsId, clientId) =>
+      ipcRenderer.invoke("batch:plan", ravenWebContentsId, clientId),
+    saveInitials: (clientId, initials) => ipcRenderer.invoke("batch:saveInitials", clientId, initials),
+    // -> folder path, or null if cancelled
+    chooseFolder: () => ipcRenderer.invoke("batch:chooseFolder"),
+    // Prints the sheet on screen to the folder -> the file's path
+    savePdf: (folder, initials, copy) => ipcRenderer.invoke("batch:savePdf", folder, initials, copy),
+    openFolder: (folder) => ipcRenderer.invoke("batch:openFolder", folder),
+  },
 });

@@ -1,6 +1,8 @@
 // IPC surface backing window.rhAPI (see src/preload/preload.js).
-const { ipcMain, shell, webContents } = require("electron");
-const { extractPlan } = require("./extract");
+const fs = require("node:fs");
+const path = require("node:path");
+const { app, dialog, ipcMain, shell, webContents } = require("electron");
+const { extractPlan, listClients, extractClientPlan } = require("./extract");
 const { loadPlan, savePlan, clearPlan } = require("./store");
 const { printSheet, savePdf, renderPdf } = require("./print");
 const email = require("./email/recipients");
@@ -55,6 +57,7 @@ function register(getWindow) {
   });
 
   registerEmail(getWindow);
+  registerBatch(getWindow);
 }
 
 // --- Emailing the data sheet to staff (Gmail SMTP) ---------------------------
@@ -168,6 +171,94 @@ function registerEmail(getWindow) {
       return fail(err);
     }
     return { ok: true, data: results };
+  });
+}
+
+// --- Batch: one data sheet per client, written to a folder --------------------
+// The renderer drives the loop (it owns the builder that draws each sheet);
+// these handlers read plans from Raven's store and write PDFs. None of them
+// touch last-plan.json, so a batch never replaces the plan being worked on.
+
+let lastBatchFolder = null;
+
+function registerBatch(getWindow) {
+  const raven = (id) => {
+    const contents = webContents.fromId(id);
+    if (!contents) throw new Error("The Raven view is not available.");
+    return contents;
+  };
+
+  ipcMain.handle("batch:clients", async (_event, ravenId) => {
+    try {
+      const clients = await listClients(raven(ravenId));
+      // Initials typed before (here or in the email dialog) win over the ones
+      // derived from the name.
+      const saved = email.readSettings().clientInitials || {};
+      for (const c of clients) if (saved[c.id]) c.initials = saved[c.id];
+      return { ok: true, data: clients };
+    } catch (err) {
+      return fail(err);
+    }
+  });
+
+  ipcMain.handle("batch:plan", async (_event, ravenId, clientId) => {
+    try {
+      return { ok: true, data: await extractClientPlan(raven(ravenId), clientId) };
+    } catch (err) {
+      return fail(err);
+    }
+  });
+
+  ipcMain.handle("batch:saveInitials", (_event, clientId, initials) => {
+    try {
+      email.writeSettings({ client: { clientId, initials } });
+      return { ok: true };
+    } catch (err) {
+      return fail(err);
+    }
+  });
+
+  ipcMain.handle("batch:chooseFolder", async () => {
+    const win = getWindow();
+    let defaultPath = lastBatchFolder;
+    if (!defaultPath) {
+      defaultPath = path.join(app.getPath("documents"), "Data Sheets");
+      try {
+        fs.mkdirSync(defaultPath, { recursive: true });
+      } catch {
+        defaultPath = app.getPath("documents");
+      }
+    }
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+      title: "Save the data sheets to…",
+      defaultPath,
+      buttonLabel: "Save here",
+      properties: ["openDirectory", "createDirectory"],
+    });
+    if (canceled || !filePaths || !filePaths[0]) return { ok: true, data: null };
+    lastBatchFolder = filePaths[0];
+    return { ok: true, data: lastBatchFolder };
+  });
+
+  // Prints the sheet currently on screen. `copy` > 1 tells two clients who
+  // share initials apart: DataSheet_AB_2026-12-09_2.pdf.
+  ipcMain.handle("batch:savePdf", async (_event, folder, initials, copy) => {
+    const win = getWindow();
+    if (!win) return { ok: false, error: "The app window is not available." };
+    try {
+      let name = email.attachmentName(initials);
+      if (copy > 1) name = name.replace(/\.pdf$/, `_${copy}.pdf`);
+      const file = path.join(folder, name);
+      await fs.promises.writeFile(file, await renderPdf(win.webContents));
+      return { ok: true, data: file };
+    } catch (err) {
+      return fail(err);
+    }
+  });
+
+  ipcMain.handle("batch:openFolder", async (_event, folder) => {
+    const err = await shell.openPath(folder);
+    return err ? { ok: false, error: err } : { ok: true };
   });
 }
 

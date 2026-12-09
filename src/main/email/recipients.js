@@ -256,4 +256,5 @@ module.exports = {
   ensureRoster,
   scanRecipients,
   recordSent,
+  attachmentName,
 };

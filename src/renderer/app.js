@@ -6,6 +6,7 @@
   "use strict";
 
   const CARE_PLAN_RE = /^\/clients\/[^/]+\/care-plan/;
+  const RAVEN_ORIGIN = "https://app.ravenhealth.com";
 
   const el = {
     tabRaven: document.getElementById("tab-raven"),
@@ -14,6 +15,7 @@
     ravenActions: document.getElementById("raven-actions"),
     builderActions: document.getElementById("builder-actions"),
     btnScrape: document.getElementById("btn-scrape"),
+    btnBatch: document.getElementById("btn-batch"),
     btnNew: document.getElementById("btn-new"),
     ravenView: document.getElementById("raven-view"),
     builderView: document.getElementById("builder-view"),
@@ -21,6 +23,7 @@
   };
 
   let onCarePlan = false;
+  let onRaven = false;
   let scraping = false;
 
   function setStatus(text, kind) {
@@ -45,10 +48,17 @@
   // ---- Raven navigation state --------------------------------------------
   function updateNavState(url) {
     try {
-      onCarePlan = CARE_PLAN_RE.test(new URL(url).pathname);
+      const u = new URL(url);
+      onCarePlan = CARE_PLAN_RE.test(u.pathname);
+      onRaven = u.origin === RAVEN_ORIGIN;
     } catch {
       onCarePlan = false;
+      onRaven = false;
     }
+    // Batch reads every client from the local store, so any Raven page will
+    // do; it reports clearly if the store isn't reachable from this one.
+    el.btnBatch.disabled = scraping || !onRaven;
+    el.btnBatch.title = onRaven ? "" : "Log in to Raven first.";
     el.btnScrape.disabled = scraping || !onCarePlan;
     el.btnScrape.title = onCarePlan
       ? ""
@@ -72,6 +82,7 @@
   el.btnScrape.addEventListener("click", async () => {
     scraping = true;
     el.btnScrape.disabled = true;
+    el.btnBatch.disabled = true;
     setStatus("Reading treatment plan…");
 
     try {
@@ -116,6 +127,7 @@
     } finally {
       scraping = false;
       el.btnScrape.disabled = !onCarePlan;
+      el.btnBatch.disabled = !onRaven;
     }
   });
 
@@ -127,6 +139,14 @@
     // The next step is always picking a client, so go where that happens.
     showView("raven");
   });
+
+  // What src/renderer/batch/batch.js needs from the shell.
+  window.RHApp = {
+    showView,
+    currentView: () => (el.ravenView.hidden ? "builder" : "raven"),
+    ravenWebContentsId: () => el.raven.getWebContentsId(),
+    setStatus,
+  };
 
   updateNavState(el.raven.getAttribute("src") || "");
 })();

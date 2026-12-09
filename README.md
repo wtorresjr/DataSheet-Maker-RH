@@ -37,6 +37,21 @@ same app password works in both. Client initials are typed once per client and
 remembered. A per-client sent log shows who already has this exact sheet and who
 has an older version. Code lives in `src/main/email/` and `src/renderer/email/`.
 
+**Batch…** (on the Raven tab, from any Raven page) makes one data sheet per
+client in a single run. It lists every client who has programs, read straight
+from Raven's local database. Clients archived in Raven are behind *Show
+archived clients* and start unchecked. Pick clients, choose a folder, and each
+sheet is saved as `DataSheet_{INITIALS}_{YYYY-MM-DD}.pdf`. Two clients who
+share initials get `_2`, `_3`. Parameters are automatic, so each sheet is
+exactly what **Build Data Sheet** makes without changes: Raven's trial and
+interval counts, defaults where Raven has none, and every program included. The
+client's initials are printed on the sheet's Client line. They're editable in
+the list and shared with the email dialog's remembered initials. A batch never
+replaces the plan open in the builder or `last-plan.json`. Only clients present
+in this app's local Raven store are listed. Code lives in
+`src/renderer/batch/`, with the `clients` and `plan` modes of
+`src/inject/db-read.js`.
+
 The status line always names the extraction path that ran (`database` or
 `page scrape`), the reason for any fallback, and the care plan's own program
 count when it disagrees with the database count.
@@ -130,7 +145,7 @@ src/
     print.js           print() / printToPDF() + save dialog
   preload/preload.js   contextBridge -> window.rhAPI
   inject/
-    db-read.js         WatermelonDB/LokiJS read (preferred)
+    db-read.js         WatermelonDB/LokiJS read (preferred); batch client list + per-client plan
     dom-scrape.js      legacy DOM scraper (fallback)
   renderer/
     index.html         app shell: toolbar + <webview> + builder
@@ -142,6 +157,9 @@ src/
       sheet.css        the sheet's visual language (cards, grids, boxes)
       print.css        @page landscape + print-only overrides
       sample-data.js   dev sample plan (generated from scraper-output.csv)
+    batch/
+      batch.js         Batch… dialog: client checklist, one PDF per client
+      batch.css        its styles (hidden when printing)
 tools/
   diagnose.js          `npm run diagnose` runner (opens Raven, writes a report)
   diagnose-inject.js   the read-only page inspection it injects
